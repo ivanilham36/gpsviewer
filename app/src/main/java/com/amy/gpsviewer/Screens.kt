@@ -1,0 +1,306 @@
+package com.amy.gpsviewer
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.BatteryManager
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.BluetoothConnected
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+
+enum class Screen(val title: String) {
+    Home("Home"),
+    Device("Perangkat"),
+    Map("Peta"),
+    Notif("Notifikasi"),
+    Places("Tempat"),
+    History("Riwayat"),
+    Settings("Pengaturan"),
+}
+
+fun blePermissions(): Array<String> =
+    if (Build.VERSION.SDK_INT >= 31)
+        arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+    else
+        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+
+@Composable
+fun TopBar(title: String, onBack: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        NeoIconButton(Icons.Filled.ArrowBack, onClick = onBack)
+        Spacer(Modifier.width(14.dp))
+        Text(title, color = NeoColors.Ink, fontSize = 28.sp, fontWeight = FontWeight.Black)
+    }
+}
+
+@Composable
+fun HomeScreen(link: LinkState, deviceName: String, go: (Screen) -> Unit) {
+    val clip = LocalClipboardManager.current
+    var dest by remember { mutableStateOf("") }
+    val connected = link == LinkState.CONNECTED
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 12.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            NeoIconButton(Icons.Filled.Settings) { go(Screen.Settings) }
+            Row {
+                NeoIconButton(
+                    if (connected) Icons.Filled.BluetoothConnected else Icons.Filled.Bluetooth,
+                    color = if (connected) NeoColors.Green else NeoColors.Paper,
+                ) { go(Screen.Device) }
+                Spacer(Modifier.width(8.dp))
+                NeoIconButton(Icons.Filled.Search) { go(Screen.Map) }
+            }
+        }
+
+        Spacer(Modifier.height(24.dp))
+        Text(
+            "Ride now.\nNavigate anytime.",
+            color = NeoColors.Ink,
+            fontSize = 38.sp,
+            lineHeight = 41.sp,
+            fontWeight = FontWeight.Black,
+            letterSpacing = (-1).sp,
+        )
+        Spacer(Modifier.height(18.dp))
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            NeoSearchField(
+                value = dest,
+                onChange = { dest = it },
+                placeholder = "Cari tujuan / tempel link",
+                leading = Icons.Filled.Place,
+                onPaste = { clip.getText()?.text?.let { dest = it } },
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(8.dp))
+            NeoIconButton(Icons.Filled.Add, color = NeoColors.Yellow) { go(Screen.Map) }
+        }
+
+        Spacer(Modifier.height(18.dp))
+        Text("Menu", color = NeoColors.Ink, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+        Spacer(Modifier.height(10.dp))
+
+        val cards = listOf(
+            Triple(Screen.Map, "Belum ada rute", NeoColors.Green to Icons.Filled.Map),
+            Triple(
+                Screen.Device,
+                if (connected) deviceName else "Belum terhubung",
+                NeoColors.Purple to Icons.Filled.Bluetooth,
+            ),
+            Triple(Screen.Notif, "0 aplikasi", NeoColors.Pink to Icons.Filled.Notifications),
+            Triple(Screen.Places, "0 tempat", NeoColors.Sand to Icons.Filled.Place),
+            Triple(Screen.History, "0 perjalanan", NeoColors.Lime to Icons.Filled.History),
+            Triple(Screen.Settings, "ESP32 & tema", NeoColors.Gray to Icons.Filled.Settings),
+        )
+        cards.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+                row.forEach { (screen, sub, style) ->
+                    FolderCard(
+                        title = screen.title,
+                        sub = sub,
+                        color = style.first,
+                        icon = style.second,
+                        modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+                        badge = if (screen == Screen.Device && !connected) "BLE" else null,
+                    ) { go(screen) }
+                }
+            }
+        }
+    }
+}
+
+private class TestPacket(val label: String, val color: Color, val line: () -> String)
+
+private fun phoneBattery(ctx: Context): Int {
+    val bm = ctx.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+    return bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).coerceIn(0, 100)
+}
+
+@Composable
+fun DeviceScreen(ble: BleClient, onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    val link by ble.state.collectAsState()
+    val name by ble.deviceName.collectAsState()
+    val log by ble.log.collectAsState()
+    val connected = link == LinkState.CONNECTED
+
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        if (r.values.all { it }) ble.startScan()
+        else Toast.makeText(ctx, "Izin Bluetooth diperlukan", Toast.LENGTH_SHORT).show()
+    }
+
+    fun connect() {
+        val need = blePermissions()
+        if (need.all { ContextCompat.checkSelfPermission(ctx, it) == PackageManager.PERMISSION_GRANTED }) {
+            ble.startScan()
+        } else {
+            launcher.launch(need)
+        }
+    }
+
+    fun send(line: String) {
+        if (!ble.send(line)) Toast.makeText(ctx, "Belum terhubung ke ESP", Toast.LENGTH_SHORT).show()
+    }
+
+    val tests = listOf(
+        TestPacket("Info jam+baterai", NeoColors.Sand) {
+            Proto.info(LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")), phoneBattery(ctx))
+        },
+        TestPacket("Belok kanan 120 m", NeoColors.Green) { Proto.nav("KANAN", 120, "Kampus ASA", 35, 3.2, 9) },
+        TestPacket("Belok kiri 80 m", NeoColors.Lime) { Proto.nav("KIRI", 80, "Kampus ASA", 28, 3.1, 8) },
+        TestPacket("Tiba", NeoColors.Yellow) { Proto.nav("TIBA", 0, "Kampus ASA", 0) },
+        TestPacket("Notif WhatsApp", NeoColors.Pink) { Proto.notif("WhatsApp", "Bang posisi dimana ya?") },
+        TestPacket("Stop navigasi", NeoColors.Gray) { Proto.STOP },
+    )
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 12.dp)
+    ) {
+        TopBar("Perangkat", onBack)
+        Spacer(Modifier.height(20.dp))
+
+        NeoSurface(Modifier.fillMaxWidth(), color = if (connected) NeoColors.Green else NeoColors.Paper) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(16.dp)
+                        .background(if (connected) Color.White else NeoColors.Pink, CircleShape)
+                        .border(3.dp, NeoColors.Ink, CircleShape)
+                )
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text(
+                        when (link) {
+                            LinkState.IDLE -> "Belum terhubung"
+                            LinkState.SCANNING -> "Mencari GPS Viewer..."
+                            LinkState.CONNECTING -> "Menyambung..."
+                            LinkState.CONNECTED -> "Terhubung"
+                        },
+                        color = NeoColors.Ink, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold,
+                    )
+                    Text(
+                        if (name.isEmpty()) "BLE  |  Nordic UART" else "$name  |  BLE",
+                        color = NeoColors.Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+        if (connected || link == LinkState.CONNECTING || link == LinkState.SCANNING) {
+            NeoButton("Putuskan", NeoColors.Pink, Modifier.fillMaxWidth()) { ble.disconnect() }
+        } else {
+            NeoButton("Cari & sambungkan", NeoColors.Yellow, Modifier.fillMaxWidth(), Icons.Filled.Bluetooth) { connect() }
+        }
+
+        Spacer(Modifier.height(18.dp))
+        Text("Tes kirim ke layar", color = NeoColors.Ink, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+        Spacer(Modifier.height(10.dp))
+        tests.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+                row.forEachIndexed { i, t ->
+                    if (i > 0) Spacer(Modifier.width(6.dp))
+                    NeoButton(t.label, t.color, Modifier.weight(1f)) { send(t.line()) }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
+        Text("Log", color = NeoColors.Ink, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+        Spacer(Modifier.height(10.dp))
+        NeoSurface(Modifier.fillMaxWidth(), radius = 14.dp, shadow = 4.dp) {
+            Column(Modifier.padding(12.dp)) {
+                if (log.isEmpty()) {
+                    Text("Belum ada aktivitas", color = NeoColors.Muted, fontSize = 13.sp)
+                } else {
+                    log.take(10).forEach {
+                        Text(it, color = NeoColors.Ink, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PlaceholderScreen(title: String, note: String, onBack: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 12.dp)
+    ) {
+        TopBar(title, onBack)
+        Spacer(Modifier.height(24.dp))
+        NeoSurface(Modifier.fillMaxWidth(), color = NeoColors.Yellow) {
+            Column(Modifier.padding(18.dp)) {
+                Text("Segera hadir", color = NeoColors.Ink, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                Spacer(Modifier.height(6.dp))
+                Text(note, color = NeoColors.Ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            }
+        }
+    }
+}
