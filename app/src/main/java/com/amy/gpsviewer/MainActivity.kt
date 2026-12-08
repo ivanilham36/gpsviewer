@@ -60,7 +60,7 @@ fun GpsViewerApp(ble: BleClient, nc: NavController) {
             )
             Screen.Device -> DeviceScreen(ble, home)
             Screen.Map -> MapScreen(nc, link == LinkState.CONNECTED, home)
-            Screen.Notif -> PlaceholderScreen("Notifikasi", "Teruskan notifikasi HP ke layar ESP dengan whitelist aplikasi (milestone 3).", home)
+            Screen.Notif -> PlaceholderScreen("Notifikasi", "Teruskan notifikasi HP ke layar ESP dengan daftar aplikasi yang diizinkan.", home)
             Screen.Places -> PlaceholderScreen("Tempat", "Simpan tempat favorit untuk navigasi cepat.", home)
             Screen.History -> PlaceholderScreen("Riwayat", "Riwayat perjalanan.", home)
             Screen.Settings -> PlaceholderScreen("Pengaturan", "Tema, orientasi layar ESP, interval peta, kualitas gambar, restart ESP.", home)

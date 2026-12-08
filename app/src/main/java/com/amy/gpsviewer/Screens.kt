@@ -58,7 +58,7 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 enum class Screen(val title: String) {
-    Home("Home"),
+    Home("Beranda"),
     Device("Perangkat"),
     Map("Peta"),
     Notif("Notifikasi"),
@@ -116,7 +116,7 @@ fun HomeScreen(
 
         Spacer(Modifier.height(24.dp))
         Text(
-            "Ride now.\nNavigate anytime.",
+            "Jalan sekarang.\nTiba tanpa ribet.",
             color = NeoColors.Ink,
             fontSize = 38.sp,
             lineHeight = 41.sp,
@@ -277,7 +277,7 @@ fun DeviceScreen(ble: BleClient, onBack: () -> Unit) {
         }
 
         Spacer(Modifier.height(14.dp))
-        Text("Log", color = NeoColors.Ink, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+        Text("Catatan", color = NeoColors.Ink, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
         Spacer(Modifier.height(10.dp))
         NeoSurface(Modifier.fillMaxWidth(), radius = 14.dp, shadow = 4.dp) {
             Column(Modifier.padding(12.dp)) {

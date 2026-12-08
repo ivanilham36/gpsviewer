@@ -23,9 +23,9 @@ data class RouteResult(
 )
 
 enum class Profile(val label: String, val service: String, val segments: List<String>) {
-    Driving("Driving", "routed-car", listOf("driving")),
-    Walking("Walking", "routed-foot", listOf("driving", "foot")),
-    Cycling("Cycling", "routed-bike", listOf("driving", "bike")),
+    Driving("Motor", "routed-car", listOf("driving")),
+    Walking("Jalan", "routed-foot", listOf("driving", "foot")),
+    Cycling("Sepeda", "routed-bike", listOf("driving", "bike")),
 }
 
 fun haversine(a: LatLon, b: LatLon): Double {

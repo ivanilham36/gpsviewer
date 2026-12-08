@@ -176,7 +176,7 @@ class BleClient(context: Context) {
         override fun onScanFailed(errorCode: Int) {
             main.post {
                 _state.value = LinkState.IDLE
-                addLog("Scan gagal (kode $errorCode)")
+                addLog("Pemindaian gagal (kode $errorCode)")
             }
         }
     }
@@ -185,7 +185,7 @@ class BleClient(context: Context) {
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
             main.post {
                 if (newState == BluetoothProfile.STATE_CONNECTED) {
-                    addLog("GATT tersambung")
+                    addLog("Tersambung ke ESP")
                     if (!g.requestMtu(185)) g.discoverServices()
                 } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                     addLog("Terputus (status $status)")
@@ -197,7 +197,7 @@ class BleClient(context: Context) {
         override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) {
             main.post {
                 chunk = (mtu - 3).coerceAtLeast(20)
-                addLog("MTU $mtu")
+                addLog("Ukuran paket $mtu byte")
                 g.discoverServices()
             }
         }
@@ -207,7 +207,7 @@ class BleClient(context: Context) {
                 val svc = g.getService(SVC)
                 val c = svc?.getCharacteristic(RX)
                 if (svc == null || c == null) {
-                    addLog("Service GPS Viewer tidak ada di device ini")
+                    addLog("Layanan GPS Viewer tidak ada di perangkat ini")
                     g.disconnect()
                     return@post
                 }

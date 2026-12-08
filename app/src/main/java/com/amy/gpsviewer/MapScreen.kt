@@ -342,7 +342,7 @@ fun MapScreen(nc: NavController, espConnected: Boolean, onBack: () -> Unit) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 NeoButton("Batal", NeoColors.Paper, Modifier.weight(1f)) { nc.clearDest(); q = "" }
                                 NeoButton(
-                                    "Start Navigation",
+                                    "Mulai Navigasi",
                                     if (r != null) NeoColors.Green else NeoColors.Gray,
                                     Modifier.weight(2f),
                                 ) { if (r != null) nc.startNav() }
@@ -351,7 +351,7 @@ fun MapScreen(nc: NavController, espConnected: Boolean, onBack: () -> Unit) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Column {
                                     Text("${speed}", color = NeoColors.Ink, fontSize = 26.sp, fontWeight = FontWeight.Black)
-                                    Text("km/h", color = NeoColors.Muted, fontSize = 12.sp)
+                                    Text("km/jam", color = NeoColors.Muted, fontSize = 12.sp)
                                 }
                                 Column {
                                     Text(fmtDist(navState.remainM), color = NeoColors.Ink, fontSize = 26.sp, fontWeight = FontWeight.Black)
@@ -359,7 +359,7 @@ fun MapScreen(nc: NavController, espConnected: Boolean, onBack: () -> Unit) {
                                 }
                                 Column {
                                     Text("${navState.etaMin} mnt", color = NeoColors.Ink, fontSize = 26.sp, fontWeight = FontWeight.Black)
-                                    Text("ETA", color = NeoColors.Muted, fontSize = 12.sp)
+                                    Text("waktu", color = NeoColors.Muted, fontSize = 12.sp)
                                 }
                             }
                             Spacer(Modifier.height(10.dp))
