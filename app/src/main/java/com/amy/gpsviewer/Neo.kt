@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material3.Icon
@@ -37,6 +39,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -137,6 +140,7 @@ fun NeoSearchField(
     leading: ImageVector,
     onPaste: () -> Unit,
     modifier: Modifier = Modifier,
+    onSubmit: () -> Unit = {},
 ) {
     NeoSurface(modifier, radius = 14.dp, shadow = 4.dp) {
         Row(
@@ -149,6 +153,8 @@ fun NeoSearchField(
                 value = value,
                 onValueChange = onChange,
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
                 textStyle = TextStyle(color = NeoColors.Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium),
                 cursorBrush = SolidColor(NeoColors.Ink),
                 modifier = Modifier.weight(1f),

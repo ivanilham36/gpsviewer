@@ -83,7 +83,13 @@ fun TopBar(title: String, onBack: () -> Unit) {
 }
 
 @Composable
-fun HomeScreen(link: LinkState, deviceName: String, go: (Screen) -> Unit) {
+fun HomeScreen(
+    link: LinkState,
+    deviceName: String,
+    mapSub: String,
+    go: (Screen) -> Unit,
+    onSubmit: (String) -> Unit,
+) {
     val clip = LocalClipboardManager.current
     var dest by remember { mutableStateOf("") }
     val connected = link == LinkState.CONNECTED
@@ -127,9 +133,12 @@ fun HomeScreen(link: LinkState, deviceName: String, go: (Screen) -> Unit) {
                 leading = Icons.Filled.Place,
                 onPaste = { clip.getText()?.text?.let { dest = it } },
                 modifier = Modifier.weight(1f),
+                onSubmit = { if (dest.isBlank()) go(Screen.Map) else onSubmit(dest) },
             )
             Spacer(Modifier.width(8.dp))
-            NeoIconButton(Icons.Filled.Add, color = NeoColors.Yellow) { go(Screen.Map) }
+            NeoIconButton(Icons.Filled.Add, color = NeoColors.Yellow) {
+                if (dest.isBlank()) go(Screen.Map) else onSubmit(dest)
+            }
         }
 
         Spacer(Modifier.height(18.dp))
@@ -137,7 +146,7 @@ fun HomeScreen(link: LinkState, deviceName: String, go: (Screen) -> Unit) {
         Spacer(Modifier.height(10.dp))
 
         val cards = listOf(
-            Triple(Screen.Map, "Belum ada rute", NeoColors.Green to Icons.Filled.Map),
+            Triple(Screen.Map, mapSub, NeoColors.Green to Icons.Filled.Map),
             Triple(
                 Screen.Device,
                 if (connected) deviceName else "Belum terhubung",
@@ -167,7 +176,7 @@ fun HomeScreen(link: LinkState, deviceName: String, go: (Screen) -> Unit) {
 
 private class TestPacket(val label: String, val color: Color, val line: () -> String)
 
-private fun phoneBattery(ctx: Context): Int {
+fun phoneBattery(ctx: Context): Int {
     val bm = ctx.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
     return bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).coerceIn(0, 100)
 }
