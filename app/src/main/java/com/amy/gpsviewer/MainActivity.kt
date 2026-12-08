@@ -9,6 +9,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,7 +25,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        AppStore.init(applicationContext)
         ble = BleClient(applicationContext)
+        AppHolder.ble = ble
         nc = NavController(applicationContext, ble)
         setContent { GpsViewerApp(ble, nc) }
     }
@@ -43,6 +47,23 @@ fun GpsViewerApp(ble: BleClient, nc: NavController) {
     val link by ble.state.collectAsState()
     val name by ble.deviceName.collectAsState()
     val dest by nc.dest.collectAsState()
+    val favs by AppStore.favorites.collectAsState()
+    val hist by AppStore.history.collectAsState()
+    val wl by AppStore.whitelist.collectAsState()
+    val fwd by AppStore.forwardNotif.collectAsState()
+    val subs = mapOf(
+        Screen.Notif to (if (fwd) "${wl.size} aplikasi" else "Dimatikan"),
+        Screen.Places to "${favs.size} tempat",
+        Screen.History to "${hist.size} perjalanan",
+        Screen.Settings to "ESP32 & tema",
+    )
+    LaunchedEffect(link) {
+        if (link == LinkState.CONNECTED) {
+            delay(1200)
+            ble.send(Proto.cfg("theme", if (AppStore.espDark.value) "dark" else "light"))
+            ble.send(Proto.cfg("notif", if (AppStore.forwardNotif.value) "1" else "0"))
+        }
+    }
     val home = { screen = Screen.Home }
 
     BackHandler(enabled = screen != Screen.Home) { home() }
@@ -52,6 +73,7 @@ fun GpsViewerApp(ble: BleClient, nc: NavController) {
             Screen.Home -> HomeScreen(
                 link, name,
                 mapSub = dest?.name?.take(22) ?: "Belum ada rute",
+                subs = subs,
                 go = { screen = it },
                 onSubmit = { t ->
                     nc.submit(t)
@@ -60,10 +82,10 @@ fun GpsViewerApp(ble: BleClient, nc: NavController) {
             )
             Screen.Device -> DeviceScreen(ble, home)
             Screen.Map -> MapScreen(nc, link == LinkState.CONNECTED, home)
-            Screen.Notif -> PlaceholderScreen("Notifikasi", "Teruskan notifikasi HP ke layar ESP dengan daftar aplikasi yang diizinkan.", home)
-            Screen.Places -> PlaceholderScreen("Tempat", "Simpan tempat favorit untuk navigasi cepat.", home)
-            Screen.History -> PlaceholderScreen("Riwayat", "Riwayat perjalanan.", home)
-            Screen.Settings -> PlaceholderScreen("Pengaturan", "Tema, orientasi layar ESP, interval peta, kualitas gambar, restart ESP.", home)
+            Screen.Notif -> NotifScreen(ble, home)
+            Screen.Places -> PlacesScreen(nc, home) { screen = Screen.Map }
+            Screen.History -> HistoryScreen(home)
+            Screen.Settings -> SettingsScreen(ble, nc, home)
         }
     }
 }

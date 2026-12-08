@@ -87,6 +87,7 @@ fun HomeScreen(
     link: LinkState,
     deviceName: String,
     mapSub: String,
+    subs: Map<Screen, String>,
     go: (Screen) -> Unit,
     onSubmit: (String) -> Unit,
 ) {
@@ -152,10 +153,10 @@ fun HomeScreen(
                 if (connected) deviceName else "Belum terhubung",
                 NeoColors.Purple to Icons.Filled.Bluetooth,
             ),
-            Triple(Screen.Notif, "0 aplikasi", NeoColors.Pink to Icons.Filled.Notifications),
-            Triple(Screen.Places, "0 tempat", NeoColors.Sand to Icons.Filled.Place),
-            Triple(Screen.History, "0 perjalanan", NeoColors.Lime to Icons.Filled.History),
-            Triple(Screen.Settings, "ESP32 & tema", NeoColors.Gray to Icons.Filled.Settings),
+            Triple(Screen.Notif, subs[Screen.Notif] ?: "", NeoColors.Pink to Icons.Filled.Notifications),
+            Triple(Screen.Places, subs[Screen.Places] ?: "", NeoColors.Sand to Icons.Filled.Place),
+            Triple(Screen.History, subs[Screen.History] ?: "", NeoColors.Lime to Icons.Filled.History),
+            Triple(Screen.Settings, subs[Screen.Settings] ?: "", NeoColors.Gray to Icons.Filled.Settings),
         )
         cards.chunked(2).forEach { row ->
             Row(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {

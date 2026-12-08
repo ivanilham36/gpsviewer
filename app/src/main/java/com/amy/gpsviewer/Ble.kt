@@ -35,6 +35,8 @@ object Proto {
     fun notif(app: String, text: String) = "NOTIF|${clean(app)}|${clean(text)}"
     fun info(hhmm: String, battery: Int) = "INFO|$hhmm|$battery"
     const val STOP = "NAV|STOP"
+    const val RESTART = "CMD|RESTART"
+    fun cfg(key: String, value: String) = "CFG|$key|$value"
     private fun clean(s: String) = s.replace('|', '/').replace('\n', ' ').replace('\r', ' ')
 }
 

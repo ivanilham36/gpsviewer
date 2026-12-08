@@ -6,6 +6,10 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Bundle
 import android.os.Looper
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.content.Intent
+import androidx.core.content.ContextCompat
 import android.os.SystemClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +30,7 @@ data class NavState(
     val etaMin: Int,
     val arrived: Boolean,
     val offRoute: Boolean,
+    val stepNo: Int = 0,
 )
 
 fun dirOf(s: Step): String = when {
@@ -107,7 +112,7 @@ class NavSession(private val route: RouteResult) {
         val arrived = (step == route.steps.size - 1 && toTurn < 20) || remain < 15
         val avg = if (route.durationS > 0) route.distanceM / route.durationS else 8.0
         val eta = ceil(remain / avg / 60.0).toInt()
-        return NavState(dirOf(s), instructionOf(s), toTurn.roundToInt(), remain, eta, arrived, off >= 3)
+        return NavState(dirOf(s), instructionOf(s), toTurn.roundToInt(), remain, eta, arrived, off >= 3, step)
     }
 }
 
@@ -120,7 +125,7 @@ class NavController(context: Context, private val ble: BleClient) {
     val query = MutableStateFlow("")
     val results = MutableStateFlow<List<Place>>(emptyList())
     val dest = MutableStateFlow<Place?>(null)
-    val profile = MutableStateFlow(Profile.Driving)
+    val profile = MutableStateFlow(AppStore.defaultProfile.value)
     val route = MutableStateFlow<RouteResult?>(null)
     val myPos = MutableStateFlow<LatLon?>(null)
     val status = MutableStateFlow("")
@@ -134,6 +139,9 @@ class NavController(context: Context, private val ble: BleClient) {
     private var lastSend = 0L
     private var lastInfo = 0L
     private var lastReroute = 0L
+    private var lastVibStep = -1
+    private var arrivedLogged = false
+    private var startedAt = 0L
 
     private val listener = object : LocationListener {
         override fun onLocationChanged(l: Location) = onLoc(l)
@@ -185,6 +193,21 @@ class NavController(context: Context, private val ble: BleClient) {
         if (s == null) return
         val st = s.update(p)
         nav.value = st
+        if (AppStore.haptic.value && !st.arrived && st.distToTurn <= 100 && st.stepNo != lastVibStep) {
+            lastVibStep = st.stepNo
+            vibrate()
+        }
+        if (st.arrived && !arrivedLogged) {
+            arrivedLogged = true
+            AppStore.addTrip(
+                Trip(
+                    dest.value?.name ?: "Tujuan",
+                    route.value?.distanceM ?: 0.0,
+                    (SystemClock.elapsedRealtime() - startedAt) / 1000.0,
+                    System.currentTimeMillis(),
+                )
+            )
+        }
         if (st.offRoute && now - lastReroute > 15000) {
             lastReroute = now
             status.value = "Keluar jalur, menghitung ulang..."
@@ -271,6 +294,16 @@ class NavController(context: Context, private val ble: BleClient) {
         val s = NavSession(r)
         session = s
         lastSend = 0
+        lastVibStep = -1
+        arrivedLogged = false
+        startedAt = SystemClock.elapsedRealtime()
+        try {
+            ContextCompat.startForegroundService(
+                ctx,
+                Intent(ctx, NavService::class.java).putExtra("dest", dest.value?.name ?: ""),
+            )
+        } catch (_: Exception) {
+        }
         val here = myPos.value
         val st = if (here != null) s.update(here)
         else NavState("LURUS", "Mulai perjalanan", 0, r.distanceM, ceil(r.durationS / 60.0).toInt(), false, false)
@@ -283,6 +316,7 @@ class NavController(context: Context, private val ble: BleClient) {
         if (session == null && nav.value == null) return
         session = null
         nav.value = null
+        ctx.stopService(Intent(ctx, NavService::class.java))
         ble.send(Proto.STOP)
     }
 
@@ -293,12 +327,21 @@ class NavController(context: Context, private val ble: BleClient) {
         ble.send(line)
     }
 
+    private fun vibrate() {
+        try {
+            ctx.getSystemService(Vibrator::class.java)
+                ?.vibrate(VibrationEffect.createOneShot(300, VibrationEffect.DEFAULT_AMPLITUDE))
+        } catch (_: Exception) {
+        }
+    }
+
     private fun sendInfo() {
         lastInfo = SystemClock.elapsedRealtime()
         ble.send(Proto.info(LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")), phoneBattery(ctx)))
     }
 
     fun destroy() {
+        ctx.stopService(Intent(ctx, NavService::class.java))
         try {
             lm.removeUpdates(listener)
         } catch (_: Exception) {

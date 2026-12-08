@@ -2,6 +2,7 @@ package com.amy.gpsviewer
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.Build
 import android.graphics.Color as AColor
 import android.graphics.drawable.GradientDrawable
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -56,6 +57,7 @@ import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polyline
 import java.io.File
+import kotlin.math.abs
 
 private class MapRefs {
     var line: Polyline? = null
@@ -89,6 +91,7 @@ fun MapScreen(nc: NavController, espConnected: Boolean, onBack: () -> Unit) {
     val busy by nc.busy.collectAsState()
     val profile by nc.profile.collectAsState()
     val speed by nc.speedKmh.collectAsState()
+    val favs by AppStore.favorites.collectAsState()
     var q by remember { mutableStateOf(nc.query.value) }
     val navState = nav
     val navigating = navState != null
@@ -99,8 +102,16 @@ fun MapScreen(nc: NavController, espConnected: Boolean, onBack: () -> Unit) {
     LaunchedEffect(Unit) {
         val granted = ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
+        val need = ArrayList<String>()
+        if (!granted) {
+            need.add(Manifest.permission.ACCESS_FINE_LOCATION)
+            need.add(Manifest.permission.ACCESS_COARSE_LOCATION)
+        }
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) need.add(Manifest.permission.POST_NOTIFICATIONS)
         if (granted) nc.startLocation()
-        else locLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+        if (need.isNotEmpty()) locLauncher.launch(need.toTypedArray())
     }
     DisposableEffect(navigating) {
         view.keepScreenOn = navigating
@@ -307,6 +318,7 @@ fun MapScreen(nc: NavController, espConnected: Boolean, onBack: () -> Unit) {
 
             val d = dest
             if (d != null) {
+                val saved = favs.any { abs(it.lat - d.lat) < 1e-5 && abs(it.lon - d.lon) < 1e-5 }
                 NeoSurface(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp)) {
                         Text(
@@ -342,11 +354,17 @@ fun MapScreen(nc: NavController, espConnected: Boolean, onBack: () -> Unit) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 NeoButton("Batal", NeoColors.Paper, Modifier.weight(1f)) { nc.clearDest(); q = "" }
                                 NeoButton(
-                                    "Mulai Navigasi",
-                                    if (r != null) NeoColors.Green else NeoColors.Gray,
-                                    Modifier.weight(2f),
-                                ) { if (r != null) nc.startNav() }
+                                    if (saved) "Tersimpan" else "Simpan",
+                                    if (saved) NeoColors.Sand else NeoColors.Paper,
+                                    Modifier.weight(1f),
+                                ) { AppStore.toggleFavorite(d) }
                             }
+                            Spacer(Modifier.height(6.dp))
+                            NeoButton(
+                                "Mulai Navigasi",
+                                if (r != null) NeoColors.Green else NeoColors.Gray,
+                                Modifier.fillMaxWidth(),
+                            ) { if (r != null) nc.startNav() }
                         } else {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Column {
