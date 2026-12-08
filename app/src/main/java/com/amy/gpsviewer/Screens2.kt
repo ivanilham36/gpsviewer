@@ -285,6 +285,8 @@ fun SettingsScreen(ble: BleClient, nc: NavController, onBack: () -> Unit) {
     val dark by AppStore.espDark.collectAsState()
     val haptic by AppStore.haptic.collectAsState()
     val defProfile by AppStore.defaultProfile.collectAsState()
+    val interval by AppStore.mapIntervalMs.collectAsState()
+    val quality by AppStore.jpegQuality.collectAsState()
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding()
@@ -309,6 +311,32 @@ fun SettingsScreen(ble: BleClient, nc: NavController, onBack: () -> Unit) {
             if (!ble.send(Proto.RESTART)) toastNotConnected(ctx)
         }
 
+        SectionTitle("Peta di layar ESP")
+        Text("Seberapa sering peta dikirim", color = NeoColors.Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("0,5 dtk" to 500, "1 dtk" to 1000, "2 dtk" to 2000).forEach { (label, ms) ->
+                NeoButton(label, if (interval == ms) NeoColors.Yellow else NeoColors.Paper, Modifier.weight(1f)) {
+                    AppStore.setMapInterval(ms)
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Text("Kualitas gambar", color = NeoColors.Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("Rendah" to 60, "Sedang" to 75, "Tinggi" to 90).forEach { (label, q) ->
+                NeoButton(label, if (quality == q) NeoColors.Yellow else NeoColors.Paper, Modifier.weight(1f)) {
+                    AppStore.setJpegQuality(q)
+                }
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Kualitas tinggi = gambar lebih tajam tapi lebih lambat sampai ke ESP.",
+            color = NeoColors.Muted, fontSize = 12.sp,
+        )
+
         SectionTitle("Navigasi")
         SettingRow("Getar mendekati belokan", "HP bergetar saat belokan tinggal ±100 m") {
             NeoSwitch(haptic) { AppStore.setHaptic(it) }
@@ -331,7 +359,7 @@ fun SettingsScreen(ble: BleClient, nc: NavController, onBack: () -> Unit) {
             Column(Modifier.padding(16.dp)) {
                 Text("GPS Viewer v0.2", color = NeoColors.Ink, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                 Text(
-                    "Proyek IoT kuliah: navigasi motor dengan layar ESP32. Pengaturan orientasi layar, interval peta, dan kualitas gambar menyusul bersama peta JPEG.",
+                    "Proyek IoT kuliah: navigasi motor dengan layar ESP32. Peta digambar oleh HP lalu dikirim sebagai gambar JPEG lewat WiFi ke layar ESP; BLE dipakai untuk perintah belok, notifikasi, dan pengaturan.",
                     color = NeoColors.Ink, fontSize = 13.sp,
                 )
             }

@@ -183,12 +183,17 @@ fun phoneBattery(ctx: Context): Int {
 }
 
 @Composable
-fun DeviceScreen(ble: BleClient, onBack: () -> Unit) {
+fun DeviceScreen(ble: BleClient, nc: NavController, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val link by ble.state.collectAsState()
     val name by ble.deviceName.collectAsState()
     val log by ble.log.collectAsState()
     val connected = link == LinkState.CONNECTED
+    val espIp by ble.espIp.collectAsState()
+    val wifiMsg by ble.wifiMsg.collectAsState()
+    val mapStatus by nc.mapStatus.collectAsState()
+    var ssid by remember { mutableStateOf(AppStore.wifiSsid.value) }
+    var pass by remember { mutableStateOf(AppStore.wifiPass.value) }
 
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
         if (r.values.all { it }) ble.startScan()
@@ -262,6 +267,51 @@ fun DeviceScreen(ble: BleClient, onBack: () -> Unit) {
             NeoButton("Putuskan", NeoColors.Pink, Modifier.fillMaxWidth()) { ble.disconnect() }
         } else {
             NeoButton("Cari & sambungkan", NeoColors.Yellow, Modifier.fillMaxWidth(), Icons.Filled.Bluetooth) { connect() }
+        }
+
+        Spacer(Modifier.height(18.dp))
+        Text("WiFi untuk peta", color = NeoColors.Ink, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Nyalakan hotspot HP (2,4 GHz), lalu isi nama & sandinya di sini. ESP akan menyambung ke hotspot itu dan menerima gambar peta dari HP.",
+            color = NeoColors.Muted, fontSize = 13.sp,
+        )
+        Spacer(Modifier.height(10.dp))
+        NeoField(ssid, { ssid = it }, "Nama WiFi / hotspot", Modifier.fillMaxWidth())
+        Spacer(Modifier.height(6.dp))
+        NeoField(pass, { pass = it }, "Sandi WiFi", Modifier.fillMaxWidth(), password = true)
+        Spacer(Modifier.height(8.dp))
+        NeoButton("Kirim WiFi ke ESP", NeoColors.Purple, Modifier.fillMaxWidth()) {
+            if (ssid.isBlank()) {
+                Toast.makeText(ctx, "Isi nama WiFi dulu", Toast.LENGTH_SHORT).show()
+            } else {
+                AppStore.setWifi(ssid.trim(), pass)
+                send(Proto.wifi(ssid.trim(), pass))
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth()) {
+            NeoButton("Cek status", NeoColors.Sand, Modifier.weight(1f)) { send(Proto.WIFI_ASK) }
+            Spacer(Modifier.width(6.dp))
+            NeoButton("Kirim peta tes", NeoColors.Green, Modifier.weight(1f)) {
+                if (espIp.isEmpty()) {
+                    Toast.makeText(ctx, "WiFi ESP belum tersambung", Toast.LENGTH_SHORT).show()
+                } else {
+                    nc.startLocation()
+                    nc.sendTestFrame()
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        NeoSurface(Modifier.fillMaxWidth(), color = if (espIp.isNotEmpty()) NeoColors.Green else NeoColors.Paper, radius = 14.dp, shadow = 4.dp) {
+            Column(Modifier.padding(12.dp)) {
+                Text(
+                    if (espIp.isNotEmpty()) "WiFi ESP: $espIp" else "WiFi ESP: belum tersambung",
+                    color = NeoColors.Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                )
+                if (wifiMsg.isNotEmpty()) Text(wifiMsg, color = NeoColors.Ink, fontSize = 12.sp)
+                if (mapStatus.isNotEmpty()) Text(mapStatus, color = NeoColors.Ink, fontSize = 12.sp)
+            }
         }
 
         Spacer(Modifier.height(18.dp))

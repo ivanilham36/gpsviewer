@@ -175,6 +175,37 @@ fun NeoSearchField(
     }
 }
 
+/** Kolom isian teks neo-brutal (untuk nama WiFi, sandi, dll). */
+@Composable
+fun NeoField(
+    value: String,
+    onChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    password: Boolean = false,
+) {
+    NeoSurface(modifier, radius = 12.dp, shadow = 3.dp) {
+        BasicTextField(
+            value = value,
+            onValueChange = onChange,
+            singleLine = true,
+            visualTransformation = if (password) androidx.compose.ui.text.input.PasswordVisualTransformation()
+            else androidx.compose.ui.text.input.VisualTransformation.None,
+            textStyle = TextStyle(color = NeoColors.Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium),
+            cursorBrush = SolidColor(NeoColors.Ink),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp),
+            decorationBox = { inner ->
+                Box {
+                    if (value.isEmpty()) {
+                        Text(placeholder, color = NeoColors.Muted, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    }
+                    inner()
+                }
+            },
+        )
+    }
+}
+
 /** Kartu ala folder: tab berwarna di atas, kotak ikon, teks kecil, judul tebal. */
 @Composable
 fun FolderCard(

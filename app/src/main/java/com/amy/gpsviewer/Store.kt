@@ -20,6 +20,10 @@ object AppStore {
     val defaultProfile = MutableStateFlow(Profile.Driving)
     val favorites = MutableStateFlow<List<Place>>(emptyList())
     val history = MutableStateFlow<List<Trip>>(emptyList())
+    val wifiSsid = MutableStateFlow("")
+    val wifiPass = MutableStateFlow("")
+    val mapIntervalMs = MutableStateFlow(1000)
+    val jpegQuality = MutableStateFlow(75)
 
     fun init(context: Context) {
         if (::sp.isInitialized) return
@@ -29,6 +33,10 @@ object AppStore {
         espDark.value = sp.getBoolean("espDark", true)
         haptic.value = sp.getBoolean("haptic", true)
         defaultProfile.value = Profile.values().firstOrNull { it.name == sp.getString("profile", "") } ?: Profile.Driving
+        wifiSsid.value = sp.getString("wssid", "") ?: ""
+        wifiPass.value = sp.getString("wpass", "") ?: ""
+        mapIntervalMs.value = sp.getInt("mapMs", 1000)
+        jpegQuality.value = sp.getInt("jq", 75)
         favorites.value = try {
             val a = JSONArray(sp.getString("favs", "[]"))
             (0 until a.length()).map {
@@ -74,6 +82,22 @@ object AppStore {
     fun setDefaultProfile(p: Profile) {
         defaultProfile.value = p
         sp.edit().putString("profile", p.name).apply()
+    }
+
+    fun setWifi(ssid: String, pass: String) {
+        wifiSsid.value = ssid
+        wifiPass.value = pass
+        sp.edit().putString("wssid", ssid).putString("wpass", pass).apply()
+    }
+
+    fun setMapInterval(ms: Int) {
+        mapIntervalMs.value = ms
+        sp.edit().putInt("mapMs", ms).apply()
+    }
+
+    fun setJpegQuality(q: Int) {
+        jpegQuality.value = q
+        sp.edit().putInt("jq", q).apply()
     }
 
     fun toggleFavorite(p: Place) {

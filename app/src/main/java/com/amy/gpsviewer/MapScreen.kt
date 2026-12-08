@@ -88,6 +88,7 @@ fun MapScreen(nc: NavController, espConnected: Boolean, onBack: () -> Unit) {
     val nav by nc.nav.collectAsState()
     val results by nc.results.collectAsState()
     val status by nc.status.collectAsState()
+    val mapStatus by nc.mapStatus.collectAsState()
     val busy by nc.busy.collectAsState()
     val profile by nc.profile.collectAsState()
     val speed by nc.speedKmh.collectAsState()
@@ -302,6 +303,14 @@ fun MapScreen(nc: NavController, espConnected: Boolean, onBack: () -> Unit) {
                                 maxLines = 2, overflow = TextOverflow.Ellipsis,
                             )
                         }
+                    }
+                }
+                if (mapStatus.isNotEmpty() && navState != null) {
+                    NeoSurface(Modifier.padding(top = 8.dp), color = NeoColors.Sand, radius = 12.dp, shadow = 3.dp) {
+                        Text(
+                            mapStatus, color = NeoColors.Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        )
                     }
                 }
                 if (status.isNotEmpty()) {

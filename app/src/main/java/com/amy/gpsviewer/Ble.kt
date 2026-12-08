@@ -37,6 +37,8 @@ object Proto {
     const val STOP = "NAV|STOP"
     const val RESTART = "CMD|RESTART"
     fun cfg(key: String, value: String) = "CFG|$key|$value"
+    fun wifi(ssid: String, pass: String) = "WIFI|${ssid.replace('|', '/').replace('\n', ' ')}|${pass.replace('\n', ' ')}"
+    const val WIFI_ASK = "CMD|WIFI?"
     private fun clean(s: String) = s.replace('|', '/').replace('\n', ' ').replace('\r', ' ')
 }
 
@@ -64,6 +66,12 @@ class BleClient(context: Context) {
     val deviceName: StateFlow<String> = _deviceName.asStateFlow()
     private val _log = MutableStateFlow<List<String>>(emptyList())
     val log: StateFlow<List<String>> = _log.asStateFlow()
+
+    private val _espIp = MutableStateFlow("")
+    /** Alamat IP ESP di jaringan WiFi (kosong kalau belum terhubung WiFi). */
+    val espIp: StateFlow<String> = _espIp.asStateFlow()
+    private val _wifiMsg = MutableStateFlow("")
+    val wifiMsg: StateFlow<String> = _wifiMsg.asStateFlow()
 
     private var gatt: BluetoothGatt? = null
     private var rx: BluetoothGattCharacteristic? = null
@@ -157,6 +165,8 @@ class BleClient(context: Context) {
         }
         if (gatt === g) gatt = null
         rx = null
+        _espIp.value = ""
+        _wifiMsg.value = ""
         queue.clear()
         writing = false
         _state.value = LinkState.IDLE
@@ -236,7 +246,18 @@ class BleClient(context: Context) {
         override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic) {
             val v = c.value ?: return
             val s = String(v, Charsets.UTF_8).trim()
-            main.post { addLog("ESP: $s") }
+            main.post {
+                addLog("ESP: $s")
+                if (s.startsWith("WIFI|")) {
+                    val p = s.split("|")
+                    when (p.getOrNull(1)) {
+                        "OK" -> { _espIp.value = p.getOrElse(2) { "" }; _wifiMsg.value = "Tersambung, IP ${_espIp.value}" }
+                        "FAIL" -> { _espIp.value = ""; _wifiMsg.value = "Gagal tersambung: ${p.getOrElse(2) { "cek nama & sandi" }}" }
+                        "NONE" -> { _espIp.value = ""; _wifiMsg.value = "ESP belum terhubung ke WiFi" }
+                        "WAIT" -> _wifiMsg.value = "ESP sedang menyambung..."
+                    }
+                }
+            }
         }
     }
 }

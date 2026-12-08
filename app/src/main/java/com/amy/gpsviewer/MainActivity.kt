@@ -62,6 +62,7 @@ fun GpsViewerApp(ble: BleClient, nc: NavController) {
             delay(1200)
             ble.send(Proto.cfg("theme", if (AppStore.espDark.value) "dark" else "light"))
             ble.send(Proto.cfg("notif", if (AppStore.forwardNotif.value) "1" else "0"))
+            ble.send(Proto.WIFI_ASK)
         }
     }
     val home = { screen = Screen.Home }
@@ -80,7 +81,7 @@ fun GpsViewerApp(ble: BleClient, nc: NavController) {
                     screen = Screen.Map
                 },
             )
-            Screen.Device -> DeviceScreen(ble, home)
+            Screen.Device -> DeviceScreen(ble, nc, home)
             Screen.Map -> MapScreen(nc, link == LinkState.CONNECTED, home)
             Screen.Notif -> NotifScreen(ble, home)
             Screen.Places -> PlacesScreen(nc, home) { screen = Screen.Map }

@@ -13,13 +13,19 @@ import androidx.core.content.ContextCompat
 import android.os.SystemClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import java.io.IOException
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import kotlin.math.atan2
 import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.math.roundToInt
 
 data class NavState(
@@ -90,6 +96,21 @@ class NavSession(private val route: RouteResult) {
         step = if (route.steps.size > 1) 1 else 0
     }
 
+    /** Arah hadap (derajat dari utara) berdasarkan ruas rute di depan posisi sekarang. */
+    fun bearing(): Float {
+        var k = cur + 1
+        while (k < pts.size - 1 && cum[k] - cum[cur] < 25) k++
+        if (k >= pts.size || k == cur) return 0f
+        val a = pts[cur]
+        val b = pts[k]
+        val la1 = Math.toRadians(a.lat)
+        val la2 = Math.toRadians(b.lat)
+        val dl = Math.toRadians(b.lon - a.lon)
+        val y = sin(dl) * cos(la2)
+        val x = cos(la1) * sin(la2) - sin(la1) * cos(la2) * cos(dl)
+        return ((Math.toDegrees(atan2(y, x)) + 360.0) % 360.0).toFloat()
+    }
+
     fun update(p: LatLon): NavState {
         val end = minOf(pts.size - 1, cur + 150)
         var best = cur
@@ -132,6 +153,11 @@ class NavController(context: Context, private val ble: BleClient) {
     val busy = MutableStateFlow(false)
     val nav = MutableStateFlow<NavState?>(null)
     val speedKmh = MutableStateFlow(0)
+    val mapStatus = MutableStateFlow("")
+
+    private val renderer = MapRenderer(ctx)
+    private var frameJob: Job? = null
+    @Volatile private var lastGpsBearing = 0f
 
     @Volatile private var session: NavSession? = null
     private var tracking = false
@@ -183,6 +209,7 @@ class NavController(context: Context, private val ble: BleClient) {
         val p = LatLon(l.latitude, l.longitude)
         myPos.value = p
         if (l.hasSpeed()) speedKmh.value = (l.speed * 3.6f).roundToInt()
+        if (l.hasBearing() && l.hasSpeed() && l.speed > 2f) lastGpsBearing = l.bearing
         if (wantRoute && dest.value != null) {
             wantRoute = false
             status.value = ""
@@ -310,10 +337,65 @@ class NavController(context: Context, private val ble: BleClient) {
         nav.value = st
         sendInfo()
         sendNav(st)
+        startFrames()
+    }
+
+    /** Kirim peta JPEG ke ESP lewat WiFi secara berkala selama navigasi. */
+    private fun startFrames() {
+        frameJob?.cancel()
+        frameJob = io.launch {
+            while (isActive && session != null) {
+                val t0 = SystemClock.elapsedRealtime()
+                sendFrame()
+                val wait = AppStore.mapIntervalMs.value - (SystemClock.elapsedRealtime() - t0)
+                delay(wait.coerceAtLeast(150))
+            }
+        }
+    }
+
+    private fun sendFrame() {
+        val ip = ble.espIp.value
+        if (ip.isEmpty()) {
+            mapStatus.value = "WiFi ESP belum tersambung, peta tidak dikirim"
+            return
+        }
+        val here = myPos.value
+        if (here == null) {
+            mapStatus.value = "Menunggu GPS untuk peta"
+            return
+        }
+        try {
+            val bearing = session?.bearing() ?: lastGpsBearing
+            val jpg = renderer.render(here, bearing, route.value, dest.value, 240, 180, AppStore.jpegQuality.value)
+            if (jpg.size > 39000) {
+                val small = renderer.render(here, bearing, route.value, dest.value, 240, 180, 50)
+                postJpeg("http://$ip/map", small)
+                mapStatus.value = "Peta terkirim (${small.size / 1024} KB)"
+            } else {
+                postJpeg("http://$ip/map", jpg)
+                mapStatus.value = "Peta terkirim (${jpg.size / 1024} KB)"
+            }
+        } catch (e: Exception) {
+            mapStatus.value = "Peta gagal terkirim: ${e.message ?: "tidak ada jawaban"}"
+        }
+    }
+
+    /** Dipakai tombol "Kirim peta tes" di layar Perangkat. */
+    fun sendTestFrame() {
+        io.launch {
+            if (myPos.value == null) {
+                mapStatus.value = "Menunggu GPS. Buka menu Peta sebentar dulu."
+                return@launch
+            }
+            sendFrame()
+        }
     }
 
     fun stopNav() {
         if (session == null && nav.value == null) return
+        frameJob?.cancel()
+        frameJob = null
+        mapStatus.value = ""
         session = null
         nav.value = null
         ctx.stopService(Intent(ctx, NavService::class.java))
@@ -341,6 +423,7 @@ class NavController(context: Context, private val ble: BleClient) {
     }
 
     fun destroy() {
+        frameJob?.cancel()
         ctx.stopService(Intent(ctx, NavService::class.java))
         try {
             lm.removeUpdates(listener)
