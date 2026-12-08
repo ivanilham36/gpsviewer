@@ -1,7 +1,11 @@
 package com.amy.gpsviewer
 
 import android.Manifest
+import android.app.Activity
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.BatteryManager
 import android.os.Build
@@ -130,7 +134,7 @@ fun HomeScreen(
             NeoSearchField(
                 value = dest,
                 onChange = { dest = it },
-                placeholder = "Cari tujuan / tempel link",
+                placeholder = "Cari tempat / link Google Maps",
                 leading = Icons.Filled.Place,
                 onPaste = { clip.getText()?.text?.let { dest = it } },
                 modifier = Modifier.weight(1f),
@@ -195,15 +199,28 @@ fun DeviceScreen(ble: BleClient, nc: NavController, onBack: () -> Unit) {
     var ssid by remember { mutableStateOf(AppStore.wifiSsid.value) }
     var pass by remember { mutableStateOf(AppStore.wifiPass.value) }
 
+    var showHotspot by remember { mutableStateOf(false) }
+
+    val btEnable = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        if (r.resultCode == Activity.RESULT_OK) ble.startScan()
+        else Toast.makeText(ctx, "Bluetooth perlu dinyalakan", Toast.LENGTH_SHORT).show()
+    }
+
+    fun startOrEnable() {
+        val ad = (ctx.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
+        if (ad != null && !ad.isEnabled) btEnable.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+        else ble.startScan()
+    }
+
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
-        if (r.values.all { it }) ble.startScan()
+        if (r.values.all { it }) startOrEnable()
         else Toast.makeText(ctx, "Izin Bluetooth diperlukan", Toast.LENGTH_SHORT).show()
     }
 
     fun connect() {
         val need = blePermissions()
         if (need.all { ContextCompat.checkSelfPermission(ctx, it) == PackageManager.PERMISSION_GRANTED }) {
-            ble.startScan()
+            startOrEnable()
         } else {
             launcher.launch(need)
         }
@@ -223,6 +240,21 @@ fun DeviceScreen(ble: BleClient, nc: NavController, onBack: () -> Unit) {
         TestPacket("Notif WhatsApp", NeoColors.Pink) { Proto.notif("WhatsApp", "Bang posisi dimana ya?") },
         TestPacket("Stop navigasi", NeoColors.Gray) { Proto.STOP },
     )
+
+    if (showHotspot) {
+        NeoDialog(
+            title = "Hotspot sudah menyala?",
+            text = "ESP menyambung ke hotspot HP. Hotspot harus menyala dulu, dan Android tidak mengizinkan aplikasi menyalakannya sendiri. Ketuk tombol di bawah untuk membuka pengaturan hotspot.",
+            confirm = "Buka pengaturan hotspot",
+            onConfirm = { openHotspotSettings(ctx) },
+            dismiss = "Sudah menyala, kirim ke ESP",
+            onDismiss = {
+                showHotspot = false
+                AppStore.setWifi(ssid.trim(), pass)
+                send(Proto.wifi(ssid.trim(), pass))
+            },
+        )
+    }
 
     Column(
         Modifier
@@ -285,8 +317,7 @@ fun DeviceScreen(ble: BleClient, nc: NavController, onBack: () -> Unit) {
             if (ssid.isBlank()) {
                 Toast.makeText(ctx, "Isi nama WiFi dulu", Toast.LENGTH_SHORT).show()
             } else {
-                AppStore.setWifi(ssid.trim(), pass)
-                send(Proto.wifi(ssid.trim(), pass))
+                showHotspot = true
             }
         }
         Spacer(Modifier.height(6.dp))
@@ -295,10 +326,10 @@ fun DeviceScreen(ble: BleClient, nc: NavController, onBack: () -> Unit) {
             Spacer(Modifier.width(6.dp))
             NeoButton("Kirim peta tes", NeoColors.Green, Modifier.weight(1f)) {
                 if (espIp.isEmpty()) {
-                    Toast.makeText(ctx, "WiFi ESP belum tersambung", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(ctx, "WiFi ESP belum tersambung. Nyalakan hotspot lalu kirim WiFi ke ESP dulu.", Toast.LENGTH_LONG).show()
                 } else {
-                    nc.startLocation()
                     nc.sendTestFrame()
+                    Toast.makeText(ctx, "Mengirim peta tes...", Toast.LENGTH_SHORT).show()
                 }
             }
         }

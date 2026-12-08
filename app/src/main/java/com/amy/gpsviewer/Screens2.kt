@@ -295,18 +295,19 @@ fun SettingsScreen(ble: BleClient, nc: NavController, onBack: () -> Unit) {
         TopBar("Pengaturan", onBack)
 
         SectionTitle("Layar ESP")
-        SettingRow("Tema layar", "Gelap atau terang") {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                NeoButton("Gelap", if (dark) NeoColors.Yellow else NeoColors.Paper) {
-                    AppStore.setEspDark(true)
-                    ble.send(Proto.cfg("theme", "dark"))
-                }
-                NeoButton("Terang", if (!dark) NeoColors.Yellow else NeoColors.Paper) {
-                    AppStore.setEspDark(false)
-                    ble.send(Proto.cfg("theme", "light"))
-                }
+        Text("Tema layar", color = NeoColors.Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            NeoButton("Gelap", if (dark) NeoColors.Yellow else NeoColors.Paper, Modifier.weight(1f)) {
+                AppStore.setEspDark(true)
+                ble.send(Proto.cfg("theme", "dark"))
+            }
+            NeoButton("Terang", if (!dark) NeoColors.Yellow else NeoColors.Paper, Modifier.weight(1f)) {
+                AppStore.setEspDark(false)
+                ble.send(Proto.cfg("theme", "light"))
             }
         }
+        Spacer(Modifier.height(8.dp))
         NeoButton("Mulai ulang ESP", NeoColors.Pink, Modifier.fillMaxWidth()) {
             if (!ble.send(Proto.RESTART)) toastNotConnected(ctx)
         }
@@ -359,7 +360,7 @@ fun SettingsScreen(ble: BleClient, nc: NavController, onBack: () -> Unit) {
             Column(Modifier.padding(16.dp)) {
                 Text("GPS Viewer v0.2", color = NeoColors.Ink, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                 Text(
-                    "Proyek IoT kuliah: navigasi motor dengan layar ESP32. Peta digambar oleh HP lalu dikirim sebagai gambar JPEG lewat WiFi ke layar ESP; BLE dipakai untuk perintah belok, notifikasi, dan pengaturan.",
+                    "Proyek mata kuliah Internet of Things: sistem navigasi sepeda motor yang menampilkan petunjuk arah pada layar ESP32. Aplikasi ini berperan sebagai pengendali di sisi ponsel.",
                     color = NeoColors.Ink, fontSize = 13.sp,
                 )
             }

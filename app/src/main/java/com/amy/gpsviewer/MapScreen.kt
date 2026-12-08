@@ -97,8 +97,9 @@ fun MapScreen(nc: NavController, espConnected: Boolean, onBack: () -> Unit) {
     val navState = nav
     val navigating = navState != null
 
+    val gpsPrompt = rememberGpsPrompt { nc.startLocation() }
     val locLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        nc.startLocation()
+        gpsPrompt()
     }
     LaunchedEffect(Unit) {
         val granted = ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) ==
@@ -111,7 +112,7 @@ fun MapScreen(nc: NavController, espConnected: Boolean, onBack: () -> Unit) {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) need.add(Manifest.permission.POST_NOTIFICATIONS)
-        if (granted) nc.startLocation()
+        if (granted) gpsPrompt()
         if (need.isNotEmpty()) locLauncher.launch(need.toTypedArray())
     }
     DisposableEffect(navigating) {
@@ -233,7 +234,7 @@ fun MapScreen(nc: NavController, espConnected: Boolean, onBack: () -> Unit) {
                     NeoSearchField(
                         value = q,
                         onChange = { q = it },
-                        placeholder = "Cari tujuan / tempel link",
+                        placeholder = "Cari tempat / link Google Maps",
                         leading = Icons.Filled.Search,
                         onPaste = { clip.getText()?.text?.let { q = it } },
                         onSubmit = { nc.submit(q) },

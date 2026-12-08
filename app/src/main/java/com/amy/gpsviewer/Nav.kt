@@ -353,13 +353,13 @@ class NavController(context: Context, private val ble: BleClient) {
         }
     }
 
-    private fun sendFrame() {
+    private fun sendFrame(fallback: LatLon? = null) {
         val ip = ble.espIp.value
         if (ip.isEmpty()) {
             mapStatus.value = "WiFi ESP belum tersambung, peta tidak dikirim"
             return
         }
-        val here = myPos.value
+        val here = myPos.value ?: fallback
         if (here == null) {
             mapStatus.value = "Menunggu GPS untuk peta"
             return
@@ -370,10 +370,10 @@ class NavController(context: Context, private val ble: BleClient) {
             if (jpg.size > 39000) {
                 val small = renderer.render(here, bearing, route.value, dest.value, 240, 180, 50)
                 postJpeg("http://$ip/map", small)
-                mapStatus.value = "Peta terkirim (${small.size / 1024} KB)"
+                mapStatus.value = "Peta terkirim"
             } else {
                 postJpeg("http://$ip/map", jpg)
-                mapStatus.value = "Peta terkirim (${jpg.size / 1024} KB)"
+                mapStatus.value = "Peta terkirim"
             }
         } catch (e: Exception) {
             mapStatus.value = "Peta gagal terkirim: ${e.message ?: "tidak ada jawaban"}"
@@ -383,11 +383,8 @@ class NavController(context: Context, private val ble: BleClient) {
     /** Dipakai tombol "Kirim peta tes" di layar Perangkat. */
     fun sendTestFrame() {
         io.launch {
-            if (myPos.value == null) {
-                mapStatus.value = "Menunggu GPS. Buka menu Peta sebentar dulu."
-                return@launch
-            }
-            sendFrame()
+            // tanpa GPS pun tetap bisa dites: pakai lokasi contoh (Monas, Jakarta)
+            sendFrame(LatLon(-6.1754, 106.8272))
         }
     }
 
